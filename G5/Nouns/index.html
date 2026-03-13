@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Drag & Drop Noun Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+
+body{
+font-family: Arial, sans-serif;
+margin:0;
+text-align:center;
+background:linear-gradient(135deg,#ff9a9e,#fad0c4);
+}
+
+h1{
+color:#333;
+margin:15px;
+}
+
+#game{
+max-width:1100px;
+margin:auto;
+padding:10px;
+}
+
+#volume{
+margin-bottom:10px;
+}
+
+#wordBank{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:10px;
+padding:10px;
+background:white;
+border-radius:10px;
+margin-bottom:20px;
+}
+
+.card{
+padding:12px 18px;
+background:#4da6ff;
+color:white;
+font-weight:bold;
+border-radius:10px;
+cursor:grab;
+font-size:18px;
+}
+
+.card:active{
+cursor:grabbing;
+}
+
+.zones{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+gap:15px;
+}
+
+.zone{
+min-height:120px;
+background:white;
+border:3px dashed #aaa;
+border-radius:12px;
+padding:10px;
+}
+
+.zone h3{
+margin-top:0;
+}
+
+.zone.correct{
+border-color:#2ecc71;
+}
+
+.card.locked{
+background:#2ecc71;
+cursor:default;
+}
+
+#restart{
+margin-top:20px;
+padding:12px 25px;
+font-size:18px;
+border:none;
+background:#ff5252;
+color:white;
+border-radius:10px;
+cursor:pointer;
+}
+
+canvas{
+position:fixed;
+top:0;
+left:0;
+pointer-events:none;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🎓 Drag & Drop Noun Sorter</h1>
+
+<div id="game">
+
+<div id="volume">
+🔊 Volume
+<input type="range" min="0" max="1" step="0.1" value="1" id="vol">
+</div>
+
+<div id="wordBank"></div>
+
+<div class="zones">
+
+<div class="zone" data-type="Common">
+<h3>Common Noun</h3>
+</div>
+
+<div class="zone" data-type="Proper">
+<h3>Proper Noun</h3>
+</div>
+
+<div class="zone" data-type="Collective">
+<h3>Collective Noun</h3>
+</div>
+
+<div class="zone" data-type="Material">
+<h3>Material Noun</h3>
+</div>
+
+<div class="zone" data-type="Abstract">
+<h3>Abstract Noun</h3>
+</div>
+
+</div>
+
+<button id="restart" onclick="restart()">Restart Game</button>
+
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+
+/* WORD DATA */
+
+const words=[
+{word:"teacher",type:"Common"},
+{word:"river",type:"Common"},
+{word:"city",type:"Common"},
+{word:"Riya",type:"Proper"},
+{word:"India",type:"Proper"},
+{word:"London",type:"Proper"},
+{word:"team",type:"Collective"},
+{word:"flock",type:"Collective"},
+{word:"family",type:"Collective"},
+{word:"gold",type:"Material"},
+{word:"wood",type:"Material"},
+{word:"cotton",type:"Material"},
+{word:"honesty",type:"Abstract"},
+{word:"happiness",type:"Abstract"},
+{word:"bravery",type:"Abstract"}
+];
+
+let placed=0;
+
+/* SHUFFLE */
+
+function shuffle(arr){
+return arr.sort(()=>Math.random()-0.5);
+}
+
+/* INIT */
+
+function start(){
+
+const bank=document.getElementById("wordBank");
+bank.innerHTML="";
+
+placed=0;
+
+shuffle(words).forEach((item,i)=>{
+
+let card=document.createElement("div");
+card.className="card";
+card.innerText=item.word;
+card.draggable=true;
+card.dataset.type=item.type;
+card.id="card"+i;
+
+card.addEventListener("dragstart",dragStart);
+
+bank.appendChild(card);
+
+});
+
+}
+
+start();
+
+/* DRAG EVENTS */
+
+let dragged;
+
+function dragStart(e){
+dragged=e.target;
+}
+
+document.querySelectorAll(".zone").forEach(zone=>{
+
+zone.addEventListener("dragover",e=>e.preventDefault());
+
+zone.addEventListener("drop",function(e){
+
+e.preventDefault();
+
+let correct=dragged.dataset.type;
+let zoneType=this.dataset.type;
+
+if(correct===zoneType){
+
+this.appendChild(dragged);
+dragged.classList.add("locked");
+dragged.draggable=false;
+
+playSound(true);
+
+placed++;
+
+if(placed===words.length){
+setTimeout(confettiBurst,300);
+}
+
+}else{
+
+playSound(false);
+
+}
+
+});
+
+});
+
+/* SOUND */
+
+const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+
+function playSound(correct){
+
+let vol=document.getElementById("vol").value;
+
+let osc=audioCtx.createOscillator();
+let gain=audioCtx.createGain();
+
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+
+gain.gain.value=vol;
+
+osc.frequency.value=correct?700:200;
+
+osc.start();
+osc.stop(audioCtx.currentTime+0.2);
+
+}
+
+/* CONFETTI */
+
+const canvas=document.getElementById("confetti");
+const ctx=canvas.getContext("2d");
+
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+let pieces=[];
+
+function confettiBurst(){
+
+for(let i=0;i<150;i++){
+pieces.push({
+x:Math.random()*canvas.width,
+y:-10,
+size:Math.random()*8+4,
+speed:Math.random()*3+2,
+color:`hsl(${Math.random()*360},100%,50%)`
+});
+}
+
+animate();
+
+}
+
+function animate(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+pieces.forEach(p=>{
+p.y+=p.speed;
+ctx.fillStyle=p.color;
+ctx.fillRect(p.x,p.y,p.size,p.size);
+});
+
+pieces=pieces.filter(p=>p.y<canvas.height);
+
+if(pieces.length>0){
+requestAnimationFrame(animate);
+}
+
+}
+
+/* RESTART */
+
+function restart(){
+location.reload();
+}
+
+</script>
+
+</body>
+</html>
